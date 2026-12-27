@@ -2,7 +2,7 @@
 // @id              centro-nativo
 // @name            Centro nativo - Lista
 // @description     Lista de notificaciones con separadores y calendario nativo
-// @version         0.12
+// @version         0.14
 // @author          Adrian (motor de m417z)
 // @include         ShellExperienceHost.exe
 // @architecture    x86-64
@@ -85,7 +85,10 @@ const Theme g_lista = {{
     {L"ActionCenter.FocusSessionControl#FocusSessionControl > Grid#FocusGrid", {
         L"Background=Transparent"}},
     // Single notifications use the item's title row, not a second group row.
-    {L"Grid#NotificationCenterTopBanner", {L"Padding=16,2,16,2"}},
+    {L"Grid#NotificationCenterTopBanner", {L"Padding=16,2,16,2", L"BorderThickness=0"}},
+    // Keep the native Do Not Disturb toggle and hide only its explanatory row.
+    {L"Grid#NotificationCenterGrid > Grid#DoNotDisturbSubtext", {
+        L"Visibility=Collapsed"}},
     {L"ActionCenter.NotificationCenterView#NotificationCenterView > Grid#MainGrid > ActionCenter.NotificationListView#MainListView", {
         L"Padding=0,0,0,3"}},
     {L"ActionCenter.GroupView > Grid#GroupGrid", {
@@ -7506,16 +7509,23 @@ void Refresh(){
     }
     std::stable_sort(nodes.begin(),nodes.end(),[](auto& a,auto& b){return a.y<b.y;});
     Wh_SetIntValue(L"NodeCount09",nodes.size());
+    int separators=0;
     for(size_t i=0;i+1<nodes.size();++i){
         if(!nodes[i].header || nodes[i+1].header || (i+2<nodes.size() && !nodes[i+2].header)) continue;
         auto h=nodes[i].view;
         auto item=nodes[i+1].view;
+        // Recycled headers can precede the first real notification in the
+        // visual tree. Only draw a line if a previous list item exists.
+        const int index=lv.IndexFromContainer(item);
+        if(index<0) continue;
+        const bool divider=index>0;
         auto title=Find(item,L"TitleGrid").try_as<Grid>();
         auto group=Find(h,L"GroupTitleGrid");
         if(!title || !group) continue;
         auto text=Find(group,L"Title"), icon=Find(group,L"StandardImage");
         if(!text || !icon) continue;
         ++count;
+        if(divider) ++separators;
         auto old=std::find_if(previous.begin(),previous.end(),[&](auto& r){
             return r.header.get()==h && r.title.get()==title && r.label.get();
         });
@@ -7523,7 +7533,7 @@ void Refresh(){
             auto label=old->label.get();
             uint32_t at;
             if(!title.Children().IndexOf(label,at)) title.Children().Append(label);
-            label.Children().GetAt(3).Opacity(i ? 1 : 0);
+            label.Children().GetAt(3).Opacity(divider ? 1 : 0);
             if(h.MinHeight()!=0) h.MinHeight(0);
             if(h.Height()!=1) h.Height(1);
             rows.push_back(*old);previous.erase(old);continue;
@@ -7535,7 +7545,7 @@ void Refresh(){
           <Border Height="1" Background="#19FFFFFF" VerticalAlignment="Top" Margin="0,-10,0,0"/>
         </Grid>)").as<Grid>();
         Grid::SetColumnSpan(label,32);
-        label.Children().GetAt(3).Opacity(i ? 1 : 0);
+        label.Children().GetAt(3).Opacity(divider ? 1 : 0);
         Bind(label.Children().GetAt(0).as<FrameworkElement>(),Image::SourceProperty(),icon,L"Source");
         Bind(label.Children().GetAt(1).as<FrameworkElement>(),TextBlock::TextProperty(),text,L"Text");
         rows.push_back({winrt::make_weak(h),winrt::make_weak(title),winrt::make_weak(label),
@@ -7560,6 +7570,7 @@ void Refresh(){
         h.Height(1);
     }
     Wh_SetIntValue(L"CompactRows09",count);
+    Wh_SetIntValue(L"RowSeparators14",separators);
     if(!rows.empty()){
         lv.UpdateLayout();
         int aligned=0;
@@ -7929,6 +7940,8 @@ void ApplyCustomizations(ElementId elementId,
     // Record a successful style readback once per panel. No notification text.
     if (auto grid = element.try_as<winrt::Windows::UI::Xaml::Controls::Grid>()) {
         static std::atomic<bool> listSeen{}, calendarSeen{};
+        if (grid.Name() == L"DoNotDisturbSubtext")
+            Wh_SetIntValue(L"DndNoticeHidden13", grid.Visibility() == Visibility::Collapsed);
         if (grid.CornerRadius().TopLeft == 15) {
             if (grid.Name() == L"NotificationCenterGrid" && !listSeen.exchange(true))
                 Wh_SetIntValue(L"ListPid09", GetCurrentProcessId());
