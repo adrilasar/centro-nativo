@@ -2,7 +2,7 @@
 // @id              centro-nativo
 // @name            Centro nativo - Lista
 // @description     Lista de notificaciones con separadores y calendario nativo
-// @version         0.14
+// @version         0.15
 // @author          Adrian (motor de m417z)
 // @include         ShellExperienceHost.exe
 // @architecture    x86-64
@@ -90,7 +90,7 @@ const Theme g_lista = {{
     {L"Grid#NotificationCenterGrid > Grid#DoNotDisturbSubtext", {
         L"Visibility=Collapsed"}},
     {L"ActionCenter.NotificationCenterView#NotificationCenterView > Grid#MainGrid > ActionCenter.NotificationListView#MainListView", {
-        L"Padding=0,0,0,3"}},
+        L"Padding=0,0,0,9"}},
     {L"ActionCenter.GroupView > Grid#GroupGrid", {
         L"Margin=16,4,16,0", L"Padding=0,2,0,0",
         L"BorderThickness=0,1,0,0", L"BorderBrush=#19FFFFFF"}},
@@ -7606,7 +7606,7 @@ void Refresh(){
             Wh_SetIntValue(L"PanelWidth09",panel.ActualWidth());
             Wh_SetIntValue(L"HeaderHeight09",h.ActualHeight());
             Wh_SetIntValue(L"LabelWidth09",label.ActualWidth());
-            Wh_SetIntValue(L"ListBottom12",int(lv.Padding().Bottom));
+            Wh_SetIntValue(L"ListBottom15",int(lv.Padding().Bottom));
             auto measure=[&](FrameworkElement f,PCWSTR cx,PCWSTR cy){
                 if(!f) return;
                 auto p=f.TransformToVisual(t).TransformPoint({0,0});
